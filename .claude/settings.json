@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/dev/github-repos/hermes-workspace/src/components//**)",
+      "Read(//c/dev/github-repos/hermes-workspace/src/screens//**)",
+      "Read(//c/dev/github-repos/hermes-workspace/src/routes/api//**)",
+      "Bash(scp c:/Dev/Open_Clawd-v2/src/providers/anthropic-oauth.ts clawptimus@192.168.1.181:~/openclawd-v2/src/providers/anthropic-oauth.ts)",
+      "Bash(scp c:/Dev/Open_Clawd-v2/src/gemini/client.ts clawptimus@192.168.1.181:~/openclawd-v2/src/gemini/client.ts)",
+      "Bash(scp c:/Dev/Open_Clawd-v2/src/providers/gemini-provider.ts clawptimus@192.168.1.181:~/openclawd-v2/src/providers/gemini-provider.ts)"
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+// Syncthing ignore patterns — place this file in the root of each synced folder.
+// Syncthing never synchronizes .stignore itself across devices.
+
+// Dependencies and build output
+node_modules
+dist
+build
+.turbo
+
+// Git internals — Syncthing handles file changes; git manages history
+.git
+
+// Runtime data — each node keeps its own
+*.db
+*.db-shm
+*.db-wal
+data/
+
+// Secrets — never sync across nodes
+.env
+.env.local
+.env.production
+
+// OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+
+// Editor state
+.idea
+.vscode
+*.swp
+*.swo
+
+// Logs and temp
+*.log
+*.tmp
+*.pid

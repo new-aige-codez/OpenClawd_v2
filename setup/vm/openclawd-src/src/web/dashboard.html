@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenClawd Dashboard</title>
+  <link rel="stylesheet" href="/dashboard.css">
+</head>
+<body>
+  <div class="dashboard">
+    <header class="header">
+      <div class="header-left">
+        <h1>🦉 OpenClawd</h1>
+        <span class="version">v1.0.0</span>
+      </div>
+      <div class="header-right">
+        <a href="/chat" class="btn btn-primary" id="chat-link" title="Open Chat" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;padding:6px 14px;font-size:0.85rem;">
+          💬 <span>Chat</span>
+        </a>
+        <div class="status-badge" id="system-status">
+          <span class="status-dot"></span>
+          <span class="status-text">Checking...</span>
+        </div>
+        <button id="refresh-btn" class="btn btn-secondary" title="Refresh">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="overview">Overview</button>
+      <button class="tab" data-tab="usage">Usage</button>
+      <button class="tab" data-tab="sessions">Sessions</button>
+      <button class="tab" data-tab="jobs">Jobs</button>
+      <button class="tab" data-tab="logs">Logs</button>
+      <button class="tab" data-tab="config">Config</button>
+      <button class="tab" data-tab="overseer">🔭 Overseer</button>
+    </nav>
+
+    <main class="content">
+      <!-- Overview Tab -->
+      <section id="overview-tab" class="tab-content active">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon provider">⚡</div>
+            <div class="stat-info">
+              <div class="stat-label">Provider</div>
+              <div class="stat-value" id="stat-provider">-</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon model">🤖</div>
+            <div class="stat-info">
+              <div class="stat-label">Model</div>
+              <div class="stat-value" id="stat-model">-</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon uptime">⏱️</div>
+            <div class="stat-info">
+              <div class="stat-label">Uptime</div>
+              <div class="stat-value" id="stat-uptime">-</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon accounts">👥</div>
+            <div class="stat-info">
+              <div class="stat-label">Accounts</div>
+              <div class="stat-value" id="stat-accounts">-</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>Provider Status</h2>
+          <div class="provider-status" id="provider-status">
+            <div class="loading">Loading...</div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>Account Usage</h2>
+          <div class="account-usage" id="account-usage">
+            <div class="loading">Loading...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Usage Tab -->
+      <section id="usage-tab" class="tab-content">
+        <div class="usage-header">
+          <div class="usage-period-selector">
+            <select id="usage-period">
+              <option value="today">Today</option>
+              <option value="month">This Month</option>
+              <option value="all">All Time</option>
+            </select>
+          </div>
+          <div class="usage-actions">
+            <button class="btn btn-secondary" id="export-usage-btn">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="usage-stats-grid">
+          <div class="usage-stat-card">
+            <div class="usage-stat-icon">📊</div>
+            <div class="usage-stat-info">
+              <div class="usage-stat-label">Total Tokens</div>
+              <div class="usage-stat-value" id="usage-total-tokens">-</div>
+            </div>
+          </div>
+          <div class="usage-stat-card">
+            <div class="usage-stat-icon">📥</div>
+            <div class="usage-stat-info">
+              <div class="usage-stat-label">Input Tokens</div>
+              <div class="usage-stat-value" id="usage-input-tokens">-</div>
+            </div>
+          </div>
+          <div class="usage-stat-card">
+            <div class="usage-stat-icon">📤</div>
+            <div class="usage-stat-info">
+              <div class="usage-stat-label">Output Tokens</div>
+              <div class="usage-stat-value" id="usage-output-tokens">-</div>
+            </div>
+          </div>
+          <div class="usage-stat-card">
+            <div class="usage-stat-icon">💰</div>
+            <div class="usage-stat-info">
+              <div class="usage-stat-label">Estimated Cost</div>
+              <div class="usage-stat-value" id="usage-cost">$0.00</div>
+            </div>
+          </div>
+          <div class="usage-stat-card">
+            <div class="usage-stat-icon">🔢</div>
+            <div class="usage-stat-info">
+              <div class="usage-stat-label">Requests</div>
+              <div class="usage-stat-value" id="usage-requests">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="usage-dates" style="text-align: center; color: #888; font-size: 0.9em; margin-bottom: 1rem;">
+          <!-- Available dates will be shown here -->
+        </div>
+
+        <div class="section">
+          <h2>Usage by Model</h2>
+          <div class="usage-by-model" id="usage-by-model">
+            <div class="loading">Loading...</div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>Usage by Provider</h2>
+          <div class="usage-by-provider" id="usage-by-provider">
+            <div class="loading">Loading...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sessions Tab -->
+      <section id="sessions-tab" class="tab-content">
+        <div class="section-header">
+          <h2>Active Sessions</h2>
+          <div class="actions">
+            <button class="btn btn-danger" id="clear-sessions-btn">Clear All</button>
+          </div>
+        </div>
+        <div class="sessions-list" id="sessions-list">
+          <div class="loading">Loading...</div>
+        </div>
+      </section>
+
+      <!-- Jobs Tab -->
+      <section id="jobs-tab" class="tab-content">
+        <div class="section">
+          <h2>Scheduled Jobs</h2>
+          <div class="jobs-list" id="jobs-list">
+            <div class="loading">Loading...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Logs Tab -->
+      <section id="logs-tab" class="tab-content">
+        <div class="section-header">
+          <h2>System Logs</h2>
+          <div class="actions">
+            <label class="checkbox-label">
+              <input type="checkbox" id="auto-scroll" checked>
+              Auto-scroll
+            </label>
+            <button class="btn btn-secondary" id="clear-logs-btn">Clear</button>
+          </div>
+        </div>
+        <div class="logs-viewer" id="logs-viewer">
+          <div class="log-line placeholder">Connecting...</div>
+        </div>
+        <div class="log-filters">
+          <button class="filter-btn active" data-level="all">All</button>
+          <button class="filter-btn" data-level="error">Error</button>
+          <button class="filter-btn" data-level="warn">Warn</button>
+          <button class="filter-btn" data-level="info">Info</button>
+          <button class="filter-btn" data-level="debug">Debug</button>
+        </div>
+      </section>
+
+      <!-- Config Tab -->
+      <section id="config-tab" class="tab-content">
+        <div class="section-header">
+          <h2>Configuration</h2>
+          <div class="actions">
+            <button class="btn btn-secondary" id="reset-config-btn">Reset</button>
+            <button class="btn btn-primary" id="save-config-btn">Save Changes</button>
+          </div>
+        </div>
+        <div class="config-editor">
+          <div class="config-validation" id="config-validation"></div>
+          <textarea id="config-textarea" spellcheck="false"></textarea>
+        </div>
+        <div class="config-help">
+          <h3>Configuration Reference</h3>
+          <table class="config-table">
+            <thead>
+              <tr>
+                <th>Field</th>
+                <th>Type</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>provider</code></td><td>string</td><td>LLM provider: "ollama", "openai", "anthropic"</td></tr>
+              <tr><td><code>model</code></td><td>string</td><td>Model identifier</td></tr>
+              <tr><td><code>baseUrl</code></td><td>string</td><td>API base URL</td></tr>
+              <tr><td><code>timeout</code></td><td>number</td><td>Request timeout in ms</td></tr>
+              <tr><td><code>maxRetries</code></td><td>number</td><td>Max retry attempts</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Overseer Tab -->
+      <section id="overseer-tab" class="tab-content">
+        <div id="overseer-offline" class="overseer-offline" style="display:none;">
+          <div class="stat-icon" style="font-size:2rem;">⚠️</div>
+          <p>Overseer is offline. Start it with <code>npm run dev</code> in the overseer directory.</p>
+        </div>
+
+        <div id="overseer-content">
+          <div class="stats-grid" id="overseer-stats">
+            <div class="stat-card">
+              <div class="stat-icon" style="font-size:1.5rem;">💚</div>
+              <div class="stat-info">
+                <div class="stat-label">System Health</div>
+                <div class="stat-value" id="ov-health-score">--</div>
+                <div style="font-size:0.7rem;color:var(--text-muted);">
+                  <span id="ov-health-badge" class="overseer-badge badge-healthy">--</span>
+                </div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="font-size:1.5rem;">💰</div>
+              <div class="stat-info">
+                <div class="stat-label">Daily Spend</div>
+                <div class="stat-value" id="ov-daily-spend">$0.00</div>
+                <div class="account-progress" style="margin-top:6px;">
+                  <div id="ov-spend-bar" class="account-progress-bar" style="width:0%"></div>
+                </div>
+                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;">
+                  <span id="ov-spend-pct">0</span>% of $<span id="ov-spend-limit">25</span> limit
+                </div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="font-size:1.5rem;">🚨</div>
+              <div class="stat-info">
+                <div class="stat-label">Active Anomalies</div>
+                <div class="stat-value" id="ov-anomaly-count">0</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="font-size:1.5rem;">🔌</div>
+              <div class="stat-info">
+                <div class="stat-label">Circuit Breaker</div>
+                <div class="stat-value" id="ov-cb-state" style="font-size:1rem;">CLOSED</div>
+                <div style="font-size:0.7rem;color:var(--text-muted);">
+                  Failures: <span id="ov-cb-failures">0</span> · Auto-Fix: <span id="ov-autofix">Yes</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section" style="margin-top:20px;">
+            <div class="section-header">
+              <h2>Monitoring</h2>
+              <button class="btn btn-primary" id="ov-refresh-btn" style="font-size:0.8rem;padding:6px 12px;">🔄 Force Check</button>
+            </div>
+            <div style="display:flex;gap:24px;flex-wrap:wrap;">
+              <div><span style="color:var(--text-muted);font-size:0.8rem;">Running</span><br><strong id="ov-mon-running">--</strong></div>
+              <div><span style="color:var(--text-muted);font-size:0.8rem;">Last Check</span><br><strong id="ov-mon-last">--</strong></div>
+              <div><span style="color:var(--text-muted);font-size:0.8rem;">Checks Completed</span><br><strong id="ov-mon-checks">--</strong></div>
+            </div>
+          </div>
+
+          <div class="section" style="margin-top:20px;">
+            <h2>Recent Anomalies</h2>
+            <div id="ov-anomalies-list">
+              <div class="empty">No anomalies detected</div>
+            </div>
+          </div>
+
+          <div id="ov-recommendations" class="section" style="margin-top:20px;display:none;">
+            <h2>Recommendations</h2>
+            <div id="ov-recommendations-list"></div>
+          </div>
+
+          <div class="section" style="margin-top:20px;">
+            <div class="section-header">
+              <h2>📡 Activity Feed</h2>
+              <span style="font-size:0.7rem;color:var(--text-muted);" id="ov-feed-status">Live · polling every 5s</span>
+            </div>
+            <div class="ov-activity-feed" id="ov-activity-feed">
+              <div class="ov-feed-empty">Waiting for overseer activity...</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "name": "piclawd",
+  "private": true,
+  "version": "1.0.0",
+  "description": "PiClawd — Raspberry Pi 5 Sentinel/Orchestrator fork of OpenClawd",
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file=.env --import tsx src/server.ts",
+    "dev": "node --env-file=.env --import tsx --watch src/server.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "schedule": "npx tsx src/schedule-cli.ts",
+    "mission": "npx tsx src/mission-cli.ts",
+    "test": "node --import tsx --test tests/smoke/*.test.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.87.0",
+    "@types/better-sqlite3": "^7.6.13",
+    "better-sqlite3": "^12.8.0",
+    "cron-parser": "^5.5.0",
+    "node-pty": "^1.0.0",
+    "ws": "^8.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.5.0",
+    "@types/ws": "^8.18.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.4.0"
+  }
+}

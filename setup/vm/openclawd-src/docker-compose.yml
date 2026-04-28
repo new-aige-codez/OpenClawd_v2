@@ -1,0 +1,150 @@
+# ─── OpenClawd Docker Compose ───────────────────────────────────────────────
+# Production-ready multi-service deployment configuration
+#
+# Usage:
+#   docker-compose up -d           # Start all services
+#   docker-compose up -d ollama    # Start only Ollama
+#   docker-compose logs -f openclawd  # View logs
+#   docker-compose down            # Stop all services
+#
+# For cloud providers (OpenAI/Anthropic) without Ollama:
+#   OPENCLAWD_PROVIDER=openai OPENCLAWD_API_KEY=sk-xxx docker-compose up -d openclawd
+
+services:
+  # ---------------------------------------------------------------------------
+  # OpenClawd Service
+  # ---------------------------------------------------------------------------
+  openclawd:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: openclawd:latest
+    container_name: openclawd
+    restart: unless-stopped
+    ports:
+      - "${OPENCLAWD_HOST_PORT:-3000}:3000"
+    environment:
+      # Server configuration
+      - OPENCLAWD_PORT=3000
+      - OPENCLAWD_HOST=0.0.0.0
+      - NODE_ENV=production
+      # Provider configuration (ollama, openai, or anthropic)
+      - OPENCLAWD_PROVIDER=${OPENCLAWD_PROVIDER:-ollama}
+      - OPENCLAWD_MODEL=${OPENCLAWD_MODEL:-llama3.2}
+      # Ollama-specific (used when provider=ollama)
+      - OPENCLAWD_OLLAMA_URL=${OPENCLAWD_OLLAMA_URL:-http://ollama:11434}
+      # Cloud provider settings (used when provider=openai or anthropic)
+      - OPENCLAWD_API_KEY=${OPENCLAWD_API_KEY:-}
+      - OPENCLAWD_BASE_URL=${OPENCLAWD_BASE_URL:-}
+      # Request settings
+      - OPENCLAWD_TIMEOUT=${OPENCLAWD_TIMEOUT:-30000}
+      - OPENCLAWD_MAX_RETRIES=${OPENCLAWD_MAX_RETRIES:-3}
+    volumes:
+      # Persistent data storage (logs, cache, etc.)
+      - openclawd-data:/app/data
+    depends_on:
+      ollama:
+        condition: service_healthy
+      ollama-init:
+        condition: service_completed_successfully
+    networks:
+      - openclawd-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+        reservations:
+          cpus: "0.25"
+          memory: 128M
+
+  # ---------------------------------------------------------------------------
+  # Ollama Init - Pulls default model on first run
+  # ---------------------------------------------------------------------------
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: ollama-init
+    depends_on:
+      ollama:
+        condition: service_healthy
+    networks:
+      - openclawd-network
+    volumes:
+      - ollama-data:/root/.ollama
+    # Pull the default model (specified by OPENCLAWD_MODEL)
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "Checking for model ${OPENCLAWD_MODEL:-llama3.2}..."
+        curl -s http://ollama:11434/api/tags | grep -q "\"${OPENCLAWD_MODEL:-llama3.2}\"" && \
+          echo "Model already exists, skipping pull" || \
+          (echo "Pulling model ${OPENCLAWD_MODEL:-llama3.2}..." && \
+           curl -X POST http://ollama:11434/api/pull -d "{\"name\":\"${OPENCLAWD_MODEL:-llama3.2}\"}" && \
+           echo "Model pulled successfully")
+    environment:
+      - OPENCLAWD_MODEL=${OPENCLAWD_MODEL:-llama3.2}
+
+  # ---------------------------------------------------------------------------
+  # Ollama Service (Local LLM Inference)
+  # ---------------------------------------------------------------------------
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    ports:
+      - "${OLLAMA_HOST_PORT:-11434}:11434"
+    volumes:
+      # Persists downloaded models (can be 10+ GB per model!)
+      - ollama-data:/root/.ollama
+    networks:
+      - openclawd-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:11434/api/tags || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # GPU support - requires nvidia-container-toolkit
+    # Comment out this section if no GPU available
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+# -----------------------------------------------------------------------------
+# Networks
+# -----------------------------------------------------------------------------
+networks:
+  openclawd-network:
+    driver: bridge
+    name: openclawd-network
+
+# -----------------------------------------------------------------------------
+# Volumes
+# -----------------------------------------------------------------------------
+volumes:
+  openclawd-data:
+    name: openclawd-data
+    # Persistent storage for OpenClawd (logs, cache, etc.)
+  ollama-data:
+    name: ollama-data
+    # Persistent storage for Ollama models (can be 10+ GB per model!)
