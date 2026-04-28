@@ -8,7 +8,6 @@
 //   anthropic-api    — Anthropic API via ANTHROPIC_API_KEY
 //   ollama           — Local Ollama server
 //   gemini           — Google Gemini via GEMINI_API_KEY
-//   glm              — Z.AI GLM via GLM_API_KEY
 
 import type { LLMProvider, ChatMessage, ChatOptions, ChatResult, StreamCallback } from "../types.js";
 import { flags } from "../feature-flags.js";
@@ -16,14 +15,13 @@ import { AnthropicOAuthProvider } from "./anthropic-oauth.js";
 import { AnthropicApiProvider } from "./anthropic-api.js";
 import { OllamaProvider } from "./ollama.js";
 import { GeminiProvider } from "./gemini-provider.js";
-import { GlmProvider } from "./glm-provider.js";
 import { getRateLimitCoordinator, RateLimitCoordinator } from "./rate-limits.js";
 
-export type ProviderId = "anthropic-oauth" | "anthropic-api" | "ollama" | "gemini" | "glm";
+export type ProviderId = "anthropic-oauth" | "anthropic-api" | "ollama" | "gemini";
 
-const CLOUD_PROVIDERS: Set<ProviderId> = new Set(["anthropic-oauth", "anthropic-api", "gemini", "glm"]);
+const CLOUD_PROVIDERS: Set<ProviderId> = new Set(["anthropic-oauth", "anthropic-api", "gemini"]);
 
-const DEFAULT_PRIORITY: ProviderId[] = ["anthropic-oauth", "anthropic-api", "ollama", "gemini", "glm"];
+const DEFAULT_PRIORITY: ProviderId[] = ["anthropic-oauth", "anthropic-api", "ollama", "gemini"];
 
 function parsePriority(raw: string | undefined): ProviderId[] {
   if (!raw) return DEFAULT_PRIORITY;
@@ -74,8 +72,6 @@ export class ProviderRegistry {
         });
       case "gemini":
         return process.env.GEMINI_API_KEY ? new GeminiProvider() : null;
-      case "glm":
-        return process.env.GLM_API_KEY ? new GlmProvider() : null;
       default:
         console.warn(`[registry] Unknown provider id: ${id}`);
         return null;

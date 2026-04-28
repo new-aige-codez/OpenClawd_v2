@@ -2,7 +2,6 @@
 // HMAC verification, payload formatting, and response delivery.
 
 import { createHmac, timingSafeEqual as cryptoTimingSafeEqual } from "crypto";
-import type { OpenClawdRunner } from "../runner.js";
 import type { WebhookDeliveryChannel } from "../config.js";
 
 /** Result of a delivery attempt */
@@ -102,11 +101,8 @@ export async function deliverResponse(
   channel: WebhookDeliveryChannel,
   options: {
     telegramChatId?: string;
-    discordChannelId?: string;
     telegramBotToken?: string;
-    discordBotToken?: string;
-  },
-  _runner?: OpenClawdRunner
+  }
 ): Promise<DeliveryResult> {
   switch (channel) {
     case "none":
@@ -125,9 +121,6 @@ export async function deliverResponse(
 
     case "telegram":
       return deliverToTelegram(response, options);
-
-    case "discord":
-      return deliverToDiscord(response, options);
 
     default:
       return {
@@ -186,37 +179,6 @@ async function deliverToTelegram(
     return {
       success: false,
       message: `Telegram delivery failed: ${error instanceof Error ? error.message : "Unknown error"}`,
-    };
-  }
-}
-
-/**
- * Deliver response to Discord via REST (splits long messages).
- */
-async function deliverToDiscord(
-  response: string,
-  options: { discordChannelId?: string; discordBotToken?: string }
-): Promise<DeliveryResult> {
-  const { discordChannelId, discordBotToken } = options;
-
-  if (!discordChannelId || !discordBotToken) {
-    return {
-      success: false,
-      message: "Discord delivery requires discordChannelId and discordBotToken",
-    };
-  }
-
-  try {
-    const { discordSend } = await import("../messaging/discord-gateway.js");
-    await discordSend(discordChannelId, response, discordBotToken);
-    return {
-      success: true,
-      message: "Response delivered to Discord",
-    };
-  } catch (error) {
-    return {
-      success: false,
-      message: `Discord delivery failed: ${error instanceof Error ? error.message : "Unknown error"}`,
     };
   }
 }

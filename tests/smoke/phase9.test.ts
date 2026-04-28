@@ -1,42 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-describe("browser/mcp-adapter", () => {
-  it("imports without error and exports expected symbols", async () => {
-    const mod = await import("../../src/browser/mcp-adapter.js");
-    assert.equal(typeof mod.isBrowserEnabled, "function");
-    assert.equal(typeof mod.getBrowserToolDefinitions, "function");
-  });
-
-  it("getBrowserToolDefinitions returns array of ToolDefinitions", async () => {
-    const { getBrowserToolDefinitions } = await import("../../src/browser/mcp-adapter.js");
-    // On Pi or when BROWSER_ENABLED=false → empty; on ThinkStation → non-empty.
-    // Just verify the return type is always an array with valid structure.
-    const tools = getBrowserToolDefinitions();
-    assert.ok(Array.isArray(tools));
-    for (const t of tools) {
-      assert.equal(typeof t.name, "string");
-      assert.equal(typeof t.description, "string");
-      assert.equal(t.input_schema.type, "object");
-    }
-  });
-
-  it("returns empty tools when BROWSER_ENABLED=false", async () => {
-    const saved = process.env.BROWSER_ENABLED;
-    process.env.BROWSER_ENABLED = "false";
-    // Re-import to pick up env change would require cache clear — instead test isBrowserEnabled directly
-    const { isBrowserEnabled } = await import("../../src/browser/mcp-adapter.js");
-    // With BROWSER_ENABLED=false the module-level check is bypassed in the import cache.
-    // We can only test the function's behavior directly.
-    const orig = process.env.BROWSER_ENABLED;
-    process.env.BROWSER_ENABLED = "false";
-    // isBrowserEnabled() reads env at call-time
-    const result = isBrowserEnabled();
-    assert.equal(result, false);
-    if (saved === undefined) { delete process.env.BROWSER_ENABLED; } else { process.env.BROWSER_ENABLED = saved; }
-  });
-});
-
 describe("types — ChatOptions MCP extension", () => {
   it("ChatOptions accepts tools and mcpServers fields", async () => {
     // Type-level check: just ensure imports compile and are usable at runtime

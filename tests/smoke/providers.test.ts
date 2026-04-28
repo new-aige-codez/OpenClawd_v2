@@ -25,8 +25,4 @@ describe("provider registry (unit)", () => {
     assert.ok(typeof mod.GeminiProvider === "function");
   });
 
-  it("glm provider module imports without error", async () => {
-    const mod = await import("../../src/providers/glm-provider.js");
-    assert.ok(typeof mod.GlmProvider === "function");
-  });
 });

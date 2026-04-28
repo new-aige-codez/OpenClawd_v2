@@ -1,8 +1,11 @@
 // ─── OpenClawd: Webhook Ingress System ──────────────────────────────────────────
 // Enables external systems to trigger agent actions via authenticated webhooks.
 
-import type { OpenClawdRunner } from "../runner.js";
 import type { WebhookConfig, WebhookEndpoint, WebhookDeliveryChannel } from "../config.js";
+
+interface WebhookRunner {
+  request(prompt: string): Promise<{ content: string }>;
+}
 import { verifyHMACSignature, formatPayload, deliverResponse } from "./handlers.js";
 
 /** Webhook invocation log entry */
@@ -54,12 +57,12 @@ interface DeliveryTarget {
  */
 export class WebhookManager {
   private config: WebhookConfig;
-  private runner: OpenClawdRunner;
+  private runner: WebhookRunner;
   private logs: WebhookLogEntry[] = [];
   private maxLogs = 500;
   private endpointMap: Map<string, WebhookEndpoint> = new Map();
 
-  constructor(config: WebhookConfig, runner: OpenClawdRunner) {
+  constructor(config: WebhookConfig, runner: WebhookRunner) {
     this.config = config;
     this.runner = runner;
 
@@ -215,9 +218,7 @@ export class WebhookManager {
           deliveryTarget.channel,
           {
             telegramChatId: deliveryTarget.telegramChatId,
-            discordChannelId: deliveryTarget.discordChannelId,
-          },
-          this.runner
+          }
         );
       }
 
@@ -329,7 +330,7 @@ export class WebhookManager {
  */
 export function createWebhookManager(
   config: WebhookConfig,
-  runner: OpenClawdRunner
+  runner: WebhookRunner
 ): WebhookManager {
   return new WebhookManager(config, runner);
 }

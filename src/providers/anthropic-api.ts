@@ -14,7 +14,7 @@ import type {
 import {
   anthropicRequest,
   type AnthropicMessage,
-} from "./anthropic.js";
+} from "./provider-types.js";
 import { getRateLimitCoordinator, RateLimitCoordinator } from "./rate-limits.js";
 import { flags } from "../feature-flags.js";
 
@@ -75,7 +75,7 @@ export class AnthropicApiProvider implements LLMProvider {
           maxTokens: options?.maxTokens ?? DEFAULT_MAX_TOKENS,
           temperature: options?.temperature,
           timeout: this.timeoutMs,
-          tools: options?.tools as import("../providers/anthropic.js").AnthropicTool[] | undefined,
+          tools: options?.tools as import("./provider-types.js").AnthropicTool[] | undefined,
         }
       );
     } catch (err) {

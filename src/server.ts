@@ -218,35 +218,11 @@ if (DASHBOARD_ENABLED) {
   console.log("[piclawd] Dashboard disabled (set DASHBOARD_TOKEN to enable)");
 }
 
-// ─── Multi-platform gateways (Phase 8, flag-gated) ────────────────────────────
-// Started after SYSTEM_PROMPT is defined — deferred via setImmediate so the
-// constant is in scope before the lambda captures it.
-setImmediate(() => {
-  const dispatchCfg = {
-    systemPrompt: SYSTEM_PROMPT,
-    exfilGuard: EXFILTRATION_GUARD,
-  };
-
-  if (flags.DISCORD) {
-    startDiscordGateway(dispatchCfg);
-  }
-
-  if (flags.SLACK) {
-    import("./messaging/slack-events.js").then(({ createSlackEventsHandler }) => {
-      import("./dashboard.js").then(({ registerPostRoute }) => {
-        registerPostRoute("/api/slack/events", createSlackEventsHandler(dispatchCfg));
-      }).catch(() => {});
-    }).catch(() => {});
-  }
-});
-
 // ─── MCP Tool Manager (Phase 9, flag-gated) ──────────────────────────────────
 // Reads MCP_CONFIG_PATH JSON (same schema as Claude Code's mcp-config) and
 // makes the tool list available for injection into LLM calls.
-import { getBrowserToolDefinitions } from "./browser/mcp-adapter.js";
 import type { ToolDefinition, LocalMCPServer } from "./types.js";
 
-let globalMcpTools: ToolDefinition[] = [];
 let globalMcpServers: LocalMCPServer[] = [];
 
 if (flags.MCP_TOOLS) {
@@ -270,11 +246,6 @@ if (flags.MCP_TOOLS) {
         console.warn(`[mcp] Failed to load MCP_CONFIG_PATH (${mcpConfigPath}):`, (err as Error).message);
       }
     });
-  }
-  // Browser tools (ThinkStation only — Pi guard in mcp-adapter.ts)
-  globalMcpTools = getBrowserToolDefinitions();
-  if (globalMcpTools.length > 0) {
-    console.log(`[mcp] Browser tools available: ${globalMcpTools.map((t) => t.name).join(", ")}`);
   }
 }
 
@@ -338,7 +309,6 @@ import {
   getHistoryContext,
 } from "./session-compaction.js";
 import { dispatchMessage } from "./messaging/dispatch.js";
-import { startDiscordGateway } from "./messaging/discord-gateway.js";
 
 async function callLLM(userMessage: string, model = "claude-haiku-4-5"): Promise<{ content: string; durationMs: number }> {
   const startMs = Date.now();
@@ -350,8 +320,8 @@ async function callLLM(userMessage: string, model = "claude-haiku-4-5"): Promise
       { role: "system" as const, content: SYSTEM_PROMPT },
       { role: "user" as const, content: userMessage },
     ];
-    const chatOpts = flags.MCP_TOOLS && (globalMcpTools.length > 0 || globalMcpServers.length > 0)
-      ? { tools: globalMcpTools, mcpServers: globalMcpServers }
+    const chatOpts = flags.MCP_TOOLS && globalMcpServers.length > 0
+      ? { mcpServers: globalMcpServers }
       : {};
     const result = await registry.chat(messages, chatOpts);
     const durationMs = Date.now() - startMs;
@@ -385,16 +355,8 @@ async function callLLM(userMessage: string, model = "claude-haiku-4-5"): Promise
   return { content, durationMs };
 }
 
-// ─── Groq STT (voice-to-text for Telegram voice messages) ────────────────────
-import { initSTT, isSTTAvailable, transcribe as sttTranscribe } from "./voice/stt.js";
-
+// ─── Voice messages (not supported on Pi) ────────────────────────────────────
 const GROQ_API_KEY = env("GROQ_API_KEY", "");
-if (GROQ_API_KEY) {
-  initSTT(GROQ_API_KEY);
-  console.log("[piclawd] Groq STT enabled (whisper-large-v3-turbo)");
-} else {
-  console.log("[piclawd] No GROQ_API_KEY — voice messages will be ignored");
-}
 
 // ─── Telegram bot (polling mode, no webhook needed) ──────────────────────────
 // We implement a minimal Telegram long-polling loop using the Bot API directly
@@ -870,32 +832,8 @@ async function pollLoop(): Promise<void> {
         continue;
       }
 
-      // Voice message — transcribe if Groq STT is configured
-      if (msg.voice && isSTTAvailable()) {
-        const fileId = msg.voice.file_id as string;
-        const chatId = msg.chat.id as number;
-        const userId = msg.from?.id as number;
-        (async () => {
-          try {
-            const audio = await tgDownloadFile(fileId);
-            if (!audio) {
-              await tgSend(chatId, "Could not download voice message.");
-              return;
-            }
-            const result = await sttTranscribe(audio, "ogg");
-            console.log(`[piclawd] Voice→text (${result.durationMs}ms): "${result.text.slice(0, 80)}"`);
-            if (!result.text.trim()) {
-              await tgSend(chatId, "Could not transcribe voice message.");
-              return;
-            }
-            // Prepend indicator so user sees what was understood
-            await tgSend(chatId, `\`🎙 ${result.text.slice(0, 100)}\``);
-            messageQueue.enqueue(chatId, userId, result.text);
-          } catch (err) {
-            console.error("[piclawd] Voice transcription failed:", err);
-            await tgSend(chatId, "Voice transcription failed.");
-          }
-        })();
+      if (msg.voice) {
+        await tgSend(msg.chat.id, "Voice messages are not supported on this device.");
       }
     }
   }

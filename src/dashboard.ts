@@ -6,15 +6,11 @@ import { createServer, type IncomingMessage, type ServerResponse } from "http";
 import { getMemoryStore } from "./memory/index.js";
 import { getSecurityManager } from "./security.js";
 import { getMissionQueue, type TaskPriority } from "./mission.js";
-import { getAgentManager } from "./agents/manager.js";
 import { getDefaultScheduler } from "./cron/scheduler.js";
 import { getUsageTracker } from "./usage/tracker.js";
 import { getDashboardHTML, getDashboardJS } from "./dashboard-html.js";
 import { getOllamaHealth } from "./providers/ollama-health.js";
 import { flags } from "./feature-flags.js";
-import { registerHermesRoutes } from "./hermes/routes.js";
-import { getPrefixHandler } from "./hermes/session-routes.js";
-import { getHermesTasksPrefixHandler } from "./hermes/hermes-tasks.js";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -254,27 +250,9 @@ const routes: Record<string, RouteHandler> = {
     }
   },
 
-  // Agent health / roster
+  // Agent health / roster (routed via orchestrator.ts on Pi)
   "/api/dashboard/agents": async (_req, res) => {
-    try {
-      const mgr = getAgentManager();
-      const agents = Array.from(
-        (mgr as any).agents?.values?.() ?? []
-      ).map((runtime: any) => ({
-        id: runtime.config.id,
-        name: runtime.config.name,
-        status: runtime.config.status,
-        personality: runtime.config.personality,
-        model: runtime.config.model,
-        lastActivity: runtime.lastActivity,
-        sessionCount: runtime.sessions?.size ?? 0,
-        messageCount: runtime.messageHistory?.length ?? 0,
-        tokenUsage: runtime.tokenUsage,
-      }));
-      sendJson(res, { agents });
-    } catch {
-      sendJson(res, { agents: [] });
-    }
+    sendJson(res, { agents: [] });
   },
 
   // Hive mind cross-agent feed
@@ -314,27 +292,9 @@ const routes: Record<string, RouteHandler> = {
     }
   },
 
-  // Conversation history across all agents
-  "/api/dashboard/conversation": async (_req, res, query) => {
-    try {
-      const mgr = getAgentManager();
-      const agentId = query.get("agent") ?? undefined;
-      const limit = parseInt(query.get("limit") ?? "50", 10);
-
-      if (agentId) {
-        const messages = mgr.getAgentHistory(agentId, undefined, limit);
-        sendJson(res, { messages });
-      } else {
-        const allAgents = mgr.getAgents();
-        const allMessages = allAgents
-          .flatMap((a) => mgr.getAgentHistory(a.id, undefined, 20))
-          .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-          .slice(0, limit);
-        sendJson(res, { messages: allMessages });
-      }
-    } catch {
-      sendJson(res, { messages: [] });
-    }
+  // Conversation history (per-chat sessions managed by server.ts on Pi)
+  "/api/dashboard/conversation": async (_req, res) => {
+    sendJson(res, { messages: [] });
   },
 
   // Ollama health + loaded models
@@ -446,10 +406,6 @@ export function startDashboard(config: DashboardConfig): ReturnType<typeof creat
     return createServer();
   }
 
-  if (flags.HERMES_API) {
-    registerHermesRoutes(routes, postRoutes);
-  }
-
   // Drain any routes registered before startDashboard was called (e.g. Slack events)
   for (const [path, handler] of pendingPostRoutes) {
     postRoutes[path] = handler;
@@ -518,18 +474,6 @@ export function startDashboard(config: DashboardConfig): ReturnType<typeof creat
         }
       }
 
-      // Dynamic prefix routing for /api/sessions/{id}/* and /api/hermes-tasks/{id} paths
-      if (flags.HERMES_API) {
-        try {
-          const handled =
-            await getPrefixHandler(pathname, req.method ?? "GET", req, res, query) ||
-            await getHermesTasksPrefixHandler(pathname, req.method ?? "GET", req, res);
-          if (handled) return;
-        } catch (err) {
-          sendError(res, err instanceof Error ? err.message : "Internal error", 500);
-          return;
-        }
-      }
     }
 
     sendError(res, "Not found", 404);

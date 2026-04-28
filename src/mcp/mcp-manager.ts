@@ -10,7 +10,7 @@
 
 import { EventEmitter } from "events";
 import { MCPClient, type MCPServerConfig, type AnthropicCompatibleTool } from "./mcp-client.js";
-import { type AnthropicTool } from "../providers/anthropic.js";
+import { type AnthropicTool } from "../providers/provider-types.js";
 
 /** Status of an MCP server */
 export type MCPServerStatus =

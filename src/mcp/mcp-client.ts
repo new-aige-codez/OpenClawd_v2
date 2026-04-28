@@ -3,7 +3,7 @@
 // @modelcontextprotocol/sdk package. Converts MCP tools to the Anthropic
 // tool format so they can be passed via the tools[] array.
 //
-// For remote HTTP/SSE MCP servers, see AnthropicMCPServer in providers/anthropic.ts
+// For remote HTTP/SSE MCP servers, see AnthropicMCPServer in providers/provider-types.ts
 // and pass them via the mcpServers option on the Anthropic request directly.
 
 import { spawn, type ChildProcess } from "child_process";

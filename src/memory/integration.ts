@@ -1,7 +1,7 @@
 // ─── OpenClawd: Memory Tools Integration Helper ───────────────────────────────────
 // Helper for integrating memory search tools with OpenClawdRunner.
 
-import type { AnthropicTool } from "../providers/anthropic.js";
+import type { AnthropicTool } from "../providers/provider-types.js";
 import {
   MEMORY_TOOLS,
   FILE_MEMORY_TOOLS,

@@ -177,17 +177,5 @@ export async function deliverTaskResult(task: MissionTask): Promise<void> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ chat_id: chatId, text: body, parse_mode: "Markdown" }),
     }).catch(() => {});
-  } else if (platform === "discord") {
-    const channelId = part2 ?? part1;
-    if (!channelId) return;
-    const token = process.env.DISCORD_BOT_TOKEN ?? "";
-    const { discordSend } = await import("./discord-gateway.js");
-    await discordSend(channelId, body, token).catch(() => {});
-  } else if (platform === "slack") {
-    const channelId = part2 ?? part1;
-    if (!channelId) return;
-    const token = process.env.SLACK_BOT_TOKEN ?? "";
-    const { slackSend } = await import("./slack-events.js");
-    await slackSend(channelId, body, token).catch(() => {});
   }
 }

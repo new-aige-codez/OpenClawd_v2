@@ -2,18 +2,12 @@
 // Exposes memory search as an MCP-compatible tool for Claude.
 
 import type { AnthropicCompatibleTool } from "../mcp/mcp-client.js";
-import type { ChatMessage } from "../types.js";
 import {
   getMemoryStore,
-  getMemoryFlushManager,
   type MemorySearchResult,
   type MemorySnippet,
   type MemorySearchOptions,
 } from "./index.js";
-import {
-  getFileMemoryStore,
-  type MemoryFileSearchOptions,
-} from "./file.js";
 
 /**
  * Memory search tool definition in Anthropic-compatible format
@@ -478,229 +472,26 @@ export const MEMORY_TOOLS: AnthropicCompatibleTool[] = [
   MEMORY_PIN_TOOL,
   MEMORY_IMPORTANCE_TOOL,
   MEMORY_NUDGE_TOOL,
-  MEMORY_FLUSH_TOOL,
-  MEMORY_FLUSH_STATS_TOOL,
 ];
 
-// ─── File Memory Tools ─────────────────────────────────────────────────────────────
+// File memory tools removed (file.ts deleted — MemoryStore is the only backend on Pi)
+export const FILE_MEMORY_ADD_FACT_TOOL: AnthropicCompatibleTool = { name: "file_memory_add_fact", description: "Not available", input_schema: { type: "object", properties: {} } };
+export const FILE_MEMORY_ADD_LOG_TOOL: AnthropicCompatibleTool = { name: "file_memory_add_log", description: "Not available", input_schema: { type: "object", properties: {} } };
+export const FILE_MEMORY_SEARCH_TOOL: AnthropicCompatibleTool = { name: "file_memory_search", description: "Not available", input_schema: { type: "object", properties: {} } };
+export const FILE_MEMORY_READ_TOOL: AnthropicCompatibleTool = { name: "file_memory_read", description: "Not available", input_schema: { type: "object", properties: {} } };
+export const FILE_MEMORY_STATS_TOOL: AnthropicCompatibleTool = { name: "file_memory_stats", description: "Not available", input_schema: { type: "object", properties: {} } };
+export const FILE_MEMORY_DELETE_FACT_TOOL: AnthropicCompatibleTool = { name: "file_memory_delete_fact", description: "Not available", input_schema: { type: "object", properties: {} } };
+export const FILE_MEMORY_TOOLS: AnthropicCompatibleTool[] = [];
+export const ALL_MEMORY_TOOLS: AnthropicCompatibleTool[] = [...MEMORY_TOOLS];
 
-/**
- * File memory add fact tool - adds a curated fact to MEMORY.md
- */
-export const FILE_MEMORY_ADD_FACT_TOOL: AnthropicCompatibleTool = {
-  name: "file_memory_add_fact",
-  description: `Add a curated fact to the persistent MEMORY.md file.
+export async function executeFileMemoryTool(_name: string, _input: unknown): Promise<string> {
+  return JSON.stringify({ success: false, error: "File memory not available on Pi" }, null, 2);
+}
 
-Use this tool to store important, long-lived facts that should be preserved
-across sessions. Facts are organized by category for easy retrieval.
+export async function executeAnyMemoryTool(name: string, input: unknown): Promise<string> {
+  return executeMemoryTool(name, input);
+}
 
-Examples of facts to store:
-- User preferences and settings
-- Important decisions or agreements
-- Project details and specifications
-- Recurring instructions or workflows
-- Key contact information`,
-  input_schema: {
-    type: "object",
-    properties: {
-      content: {
-        type: "string",
-        description: "The fact content to store",
-      },
-      category: {
-        type: "string",
-        description: "Category for organizing the fact (e.g., 'preferences', 'project', 'decisions')",
-        default: "general",
-      },
-      tags: {
-        type: "array",
-        items: { type: "string" },
-        description: "Optional tags for categorization",
-      },
-    },
-    required: ["content"],
-  },
-};
-
-/**
- * File memory add log tool - adds an entry to the daily log
- */
-export const FILE_MEMORY_ADD_LOG_TOOL: AnthropicCompatibleTool = {
-  name: "file_memory_add_log",
-  description: `Add an entry to today's daily log file.
-
-Daily logs are append-only records of events, actions, and observations.
-Use this for temporal information like:
-- Daily accomplishments and progress
-- Issues encountered and resolved
-- Ideas or notes worth remembering
-- Session summaries
-
-Logs are stored as memory/YYYY-MM-DD.md files.`,
-  input_schema: {
-    type: "object",
-    properties: {
-      content: {
-        type: "string",
-        description: "The log entry content",
-      },
-      category: {
-        type: "string",
-        description: "Optional category label (e.g., 'progress', 'issue', 'idea')",
-      },
-      tags: {
-        type: "array",
-        items: { type: "string" },
-        description: "Optional tags for categorization",
-      },
-    },
-    required: ["content"],
-  },
-};
-
-/**
- * File memory search tool - search across all markdown memory files
- */
-export const FILE_MEMORY_SEARCH_TOOL: AnthropicCompatibleTool = {
-  name: "file_memory_search",
-  description: `Search across all markdown memory files (MEMORY.md and daily logs).
-
-Performs text-based search over curated facts and daily log entries.
-Returns matching entries sorted by relevance.
-
-Use this tool to:
-- Find previously stored facts
-- Review recent daily logs
-- Look up past decisions or preferences
-- Search across all session history`,
-  input_schema: {
-    type: "object",
-    properties: {
-      query: {
-        type: "string",
-        description: "Search query - keywords or phrases to find",
-      },
-      limit: {
-        type: "number",
-        description: "Maximum results to return (default: 20)",
-        default: 20,
-        minimum: 1,
-        maximum: 100,
-      },
-      type: {
-        type: "string",
-        enum: ["curated", "daily"],
-        description: "Filter by file type - 'curated' for MEMORY.md, 'daily' for logs",
-      },
-      category: {
-        type: "string",
-        description: "Filter by category",
-      },
-      tags: {
-        type: "array",
-        items: { type: "string" },
-        description: "Filter by tags (all must match)",
-      },
-      startDate: {
-        type: "string",
-        description: "Filter daily logs on or after this date (YYYY-MM-DD format)",
-      },
-      endDate: {
-        type: "string",
-        description: "Filter daily logs on or before this date (YYYY-MM-DD format)",
-      },
-    },
-    required: ["query"],
-  },
-};
-
-/**
- * File memory read tool - read memory content directly
- */
-export const FILE_MEMORY_READ_TOOL: AnthropicCompatibleTool = {
-  name: "file_memory_read",
-  description: `Read the current content of memory files.
-
-Returns the full content of MEMORY.md and/or recent daily logs.
-Useful for getting a complete picture of stored memory.
-
-The content is formatted as markdown and suitable for direct inclusion in context.`,
-  input_schema: {
-    type: "object",
-    properties: {
-      curated: {
-        type: "boolean",
-        description: "Include MEMORY.md content (default: true)",
-        default: true,
-      },
-      dailyDays: {
-        type: "number",
-        description: "Number of recent daily log days to include (default: 3, use 0 for none)",
-        default: 3,
-        minimum: 0,
-        maximum: 30,
-      },
-    },
-  },
-};
-
-/**
- * File memory stats tool - get statistics about file memory
- */
-export const FILE_MEMORY_STATS_TOOL: AnthropicCompatibleTool = {
-  name: "file_memory_stats",
-  description: `Get statistics about the file-based memory system.
-
-Returns counts of curated facts, daily logs, total entries, and categories used.`,
-  input_schema: {
-    type: "object",
-    properties: {},
-  },
-};
-
-/**
- * File memory delete fact tool - delete a curated fact
- */
-export const FILE_MEMORY_DELETE_FACT_TOOL: AnthropicCompatibleTool = {
-  name: "file_memory_delete_fact",
-  description: `Delete a curated fact from MEMORY.md by its ID.
-
-Permanently removes a fact from the curated memory file.`,
-  input_schema: {
-    type: "object",
-    properties: {
-      id: {
-        type: "string",
-        description: "The fact ID to delete (as returned by file_memory_search)",
-      },
-    },
-    required: ["id"],
-  },
-};
-
-/**
- * All file memory tools as an array
- */
-export const FILE_MEMORY_TOOLS: AnthropicCompatibleTool[] = [
-  FILE_MEMORY_ADD_FACT_TOOL,
-  FILE_MEMORY_ADD_LOG_TOOL,
-  FILE_MEMORY_SEARCH_TOOL,
-  FILE_MEMORY_READ_TOOL,
-  FILE_MEMORY_STATS_TOOL,
-  FILE_MEMORY_DELETE_FACT_TOOL,
-];
-
-/**
- * Combined memory tools (SQLite + File)
- */
-export const ALL_MEMORY_TOOLS: AnthropicCompatibleTool[] = [
-  ...MEMORY_TOOLS,
-  ...FILE_MEMORY_TOOLS,
-];
-
-/**
- * Execute a memory tool call (SQLite memory)
- */
 export async function executeMemoryTool(
   name: string,
   input: unknown
@@ -831,35 +622,6 @@ export async function executeMemoryTool(
       }, null, 2);
     }
 
-    case "memory_flush": {
-      const params = input as {
-        messages: Array<{ role: string; content: string }>;
-        channelKey?: string;
-        force?: boolean;
-        maxMessages?: number;
-      };
-
-      const flushManager = getMemoryFlushManager();
-      const messages: ChatMessage[] = params.messages.map(m => ({
-        role: m.role as "user" | "assistant" | "system",
-        content: m.content,
-      }));
-
-      const result = await flushManager.flush(messages, params.channelKey, {
-        force: params.force,
-        maxMessages: params.maxMessages,
-      });
-
-      return JSON.stringify({
-        success: result.success,
-        memoriesStored: result.memoriesStored,
-        tokensExtracted: result.tokensExtracted,
-        messagesCompacted: result.messagesCompacted,
-        error: result.error,
-        timestamp: result.timestamp,
-      }, null, 2);
-    }
-
     case "memory_pin": {
       const params = input as { id: string; pin?: boolean };
       const pinned = memoryStore.pinMemory(params.id, params.pin !== false);
@@ -953,33 +715,6 @@ export async function executeMemoryTool(
       }, null, 2);
     }
 
-    case "memory_flush_stats": {
-      const params = {
-        channelKey: (input as any)?.channelKey,
-        eventLogLimit: (input as any)?.eventLogLimit ?? 50,
-      };
-
-      const flushManager = getMemoryFlushManager();
-      const eventLog = flushManager.getEventLog(params.eventLogLimit);
-
-      let channelStats;
-      if (params.channelKey) {
-        channelStats = flushManager.getChannelStats(params.channelKey);
-      }
-
-      return JSON.stringify({
-        success: true,
-        eventLog: eventLog.map(e => ({
-          type: e.type,
-          timestamp: e.timestamp,
-          channelKey: e.channelKey,
-          details: e.details,
-        })),
-        channelStats,
-        cooldownPeriodMs: flushManager.getFlushCooldown(),
-      }, null, 2);
-    }
-
     default:
       return JSON.stringify({
         success: false,
@@ -1043,166 +778,3 @@ function formatMemory(memory: MemorySnippet): Record<string, unknown> {
 /**
  * Execute a file memory tool call
  */
-export async function executeFileMemoryTool(
-  name: string,
-  input: unknown
-): Promise<string> {
-  const fileStore = getFileMemoryStore();
-
-  switch (name) {
-    case "file_memory_add_fact": {
-      const params = input as {
-        content: string;
-        category?: string;
-        tags?: string[];
-      };
-
-      const id = await fileStore.addFact(params.content, params.category || "general", {
-        tags: params.tags,
-      });
-
-      return JSON.stringify({
-        success: true,
-        id,
-        message: `Fact added to MEMORY.md with category: ${params.category || "general"}`,
-      }, null, 2);
-    }
-
-    case "file_memory_add_log": {
-      const params = input as {
-        content: string;
-        category?: string;
-        tags?: string[];
-      };
-
-      const id = await fileStore.addLogEntry(params.content, {
-        category: params.category,
-        tags: params.tags,
-      });
-
-      return JSON.stringify({
-        success: true,
-        id,
-        message: `Log entry added to today's daily log`,
-      }, null, 2);
-    }
-
-    case "file_memory_search": {
-      const params = input as {
-        query: string;
-        limit?: number;
-        type?: "curated" | "daily";
-        category?: string;
-        tags?: string[];
-        startDate?: string;
-        endDate?: string;
-      };
-
-      const results = await fileStore.search(params.query, {
-        limit: Math.min(params.limit || 20, 100),
-        type: params.type,
-        category: params.category,
-        tags: params.tags,
-        startDate: params.startDate,
-        endDate: params.endDate,
-      });
-
-      return JSON.stringify({
-        success: true,
-        query: params.query,
-        count: results.length,
-        results: results.map((r) => ({
-          file: r.file,
-          type: r.type,
-          relevance: Math.round(r.relevance * 1000) / 1000,
-          entry: {
-            id: (r.entry as any).id || `${r.file}:${(r.entry as any).timestamp ?? (r.entry as any).updatedAt}`,
-            category: r.entry.category,
-            content: r.entry.content,
-            timestamp: (r.entry as any).timestamp ?? (r.entry as any).updatedAt,
-            tags: r.entry.tags,
-          },
-        })),
-      }, null, 2);
-    }
-
-    case "file_memory_read": {
-      const params = {
-        curated: (input as any)?.curated !== false,
-        dailyDays: (input as any)?.dailyDays ?? 3,
-      };
-
-      const context = await fileStore.getMemoryContext({
-        curated: params.curated,
-        dailyDays: params.dailyDays,
-      });
-
-      return JSON.stringify({
-        success: true,
-        content: context,
-        curated: params.curated,
-        dailyDays: params.dailyDays,
-      }, null, 2);
-    }
-
-    case "file_memory_stats": {
-      const stats = await fileStore.getStats();
-
-      return JSON.stringify({
-        success: true,
-        stats: {
-          curatedFactCount: stats.curatedFactCount,
-          dailyLogCount: stats.dailyLogCount,
-          totalLogEntries: stats.totalLogEntries,
-          categories: Array.from(stats.categories),
-        },
-      }, null, 2);
-    }
-
-    case "file_memory_delete_fact": {
-      const params = input as { id: string };
-      const deleted = await fileStore.deleteFact(params.id);
-
-      if (!deleted) {
-        return JSON.stringify({
-          success: false,
-          error: `Fact not found: ${params.id}`,
-        }, null, 2);
-      }
-
-      return JSON.stringify({
-        success: true,
-        message: `Fact deleted: ${params.id}`,
-      }, null, 2);
-    }
-
-    default:
-      return JSON.stringify({
-        success: false,
-        error: `Unknown file memory tool: ${name}`,
-      }, null, 2);
-  }
-}
-
-/**
- * Execute any memory tool (SQLite or File-based)
- */
-export async function executeAnyMemoryTool(
-  name: string,
-  input: unknown
-): Promise<string> {
-  // Try SQLite memory tools first
-  if (MEMORY_TOOLS.some((t) => t.name === name)) {
-    return executeMemoryTool(name, input);
-  }
-
-  // Try file memory tools
-  if (FILE_MEMORY_TOOLS.some((t) => t.name === name)) {
-    return executeFileMemoryTool(name, input);
-  }
-
-  return JSON.stringify({
-    success: false,
-    error: `Unknown memory tool: ${name}`,
-  }, null, 2);
-}
